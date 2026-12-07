@@ -37,6 +37,18 @@ DISCLAIMER = (
     "It is not a diagnosis or medical advice. Always discuss your report with a qualified doctor."
 )
 
+SCAN_DISCLAIMER = (
+    "⚠️ This is an AI's preliminary look at a medical image, for education only. AI can miss findings "
+    "or see things that are not there. Only a radiologist or doctor can diagnose from an X-ray. "
+    "Please show the image to a qualified doctor."
+)
+
+# Upload modes shown in the UI.
+MODE_AUTO = "Auto-detect"
+MODE_REPORT = "Written report (PDF / photo / text)"
+MODE_SCAN = "Medical image (X-ray / CT / MRI)"
+MODES = [MODE_AUTO, MODE_REPORT, MODE_SCAN]
+
 MIN_TEXT_CHARS = 80      # below this, a PDF is treated as scanned and read as images
 MAX_PDF_PAGES = 4        # pages rendered to images for scanned PDFs
 MAX_REPORT_CHARS = 12000  # keep prompts within a comfortable context size
@@ -72,6 +84,38 @@ Three short questions the patient could ask at their next visit.
 
 Do not add a disclaimer; one is added automatically."""
 
+SCAN_INSTRUCTIONS = """The attached image is a medical image (for example a chest X-ray), not a written report.
+Look at it carefully, then explain to the patient in simple English what you see.
+
+Use exactly this structure with markdown headings:
+
+## What this image is
+The type of image (for example "chest X-ray, front view") and what this kind of image is used to check.
+
+## What the AI notices
+A bullet list of the main observations in plain words: which areas look normal and which look unusual \
+(for example "a cloudy white patch in the lower part of the right lung"). Say "right" and "left" from the \
+patient's point of view. If the image is unclear or of poor quality, say so.
+
+## What this could mean
+In plain words, the conditions these findings are commonly linked to (for example pneumonia), \
+using cautious language like "can be a sign of" and "may suggest". Do not state a definite diagnosis.
+
+## Common symptoms to watch for
+Two to four symptoms related to the possible condition that mean the patient should see a doctor soon \
+(for example high fever, breathlessness, chest pain).
+
+## Next steps
+Two or three practical next steps, such as showing the image to a doctor or radiologist.
+
+Do not add a disclaimer; one is added automatically."""
+
+CLASSIFY_PROMPT = (
+    "Is this image a photo or scan of a written/printed document (such as a lab report), "
+    "or is it a medical image (such as an X-ray, CT, MRI or ultrasound)? "
+    "Answer with exactly one word: DOCUMENT or MEDICAL."
+)
+
 TRANSLATE_INSTRUCTIONS = """Translate the following patient-friendly medical explanation into {language}.
 
 Rules:
@@ -93,6 +137,7 @@ class ReportInput:
     text: str = ""
     images: list[Image.Image] = field(default_factory=list)
     source: str = ""  # human-readable note on how the report was read
+    kind: str = ""    # "report" or "scan", set by simplify()
 
     @property
     def is_empty(self) -> bool:
@@ -115,7 +160,7 @@ def extract_report(path: str | os.PathLike | None, pasted_text: str = "") -> Rep
     if suffix == ".pdf":
         report = _extract_pdf(path)
     elif suffix in {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}:
-        report = ReportInput(images=[_load_image(path)], source="image (read by MedGemma's vision)")
+        report = ReportInput(images=[_load_image(path)], source="image")
     elif suffix in {".txt", ".md"}:
         report = ReportInput(text=path.read_text(encoding="utf-8", errors="ignore"), source="text file")
     else:
@@ -241,13 +286,29 @@ def build_translate_prompt(text: str, language: str) -> str:
     return TRANSLATE_INSTRUCTIONS.format(language=language, text=text)
 
 
-def simplify(model, report: ReportInput, language: str = "Hindi") -> tuple[str, str]:
+def detect_kind(model, report: ReportInput, mode: str = MODE_AUTO) -> str:
+    """Return 'scan' for a medical image (X-ray etc.), else 'report'."""
+    if mode == MODE_SCAN:
+        return "scan" if report.images else "report"
+    if mode == MODE_REPORT or report.text or not report.images:
+        return "report"
+    answer = model.generate(CLASSIFY_PROMPT, images=report.images[:1], max_new_tokens=5)
+    return "scan" if "MEDICAL" in answer.upper() else "report"
+
+
+def simplify(model, report: ReportInput, language: str = "Hindi",
+             mode: str = MODE_AUTO) -> tuple[str, str]:
     """Return (english_explanation, translated_explanation). Translation is '' for English only."""
     if report.is_empty:
         raise ValueError("No report content found. Upload a file or paste the report text.")
 
-    english = model.generate(build_explain_prompt(report), images=report.images)
-    english = f"{english}\n\n---\n{DISCLAIMER}"
+    report.kind = detect_kind(model, report, mode)
+    if report.kind == "scan":
+        english = model.generate(SCAN_INSTRUCTIONS, images=report.images[:1])
+        english = f"{english}\n\n---\n{SCAN_DISCLAIMER}"
+    else:
+        english = model.generate(build_explain_prompt(report), images=report.images)
+        english = f"{english}\n\n---\n{DISCLAIMER}"
 
     if language in (None, "", "English only", "English"):
         return english, ""

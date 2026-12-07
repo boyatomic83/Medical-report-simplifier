@@ -1,3 +1,4 @@
-from .core import DISCLAIMER, LANGUAGES, MedGemma, ReportInput, extract_report, simplify
+from .core import (DISCLAIMER, LANGUAGES, MODES, MedGemma, ReportInput, extract_report,
+                   simplify)
 
-__all__ = ["DISCLAIMER", "LANGUAGES", "MedGemma", "ReportInput", "extract_report", "simplify"]
+__all__ = ["DISCLAIMER", "LANGUAGES", "MODES", "MedGemma", "ReportInput", "extract_report", "simplify"]

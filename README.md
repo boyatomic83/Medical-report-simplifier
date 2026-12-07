@@ -12,6 +12,9 @@ in the language they're most comfortable with. A demo takes 30 seconds.
 - 📄 **Blood test PDFs**: text is extracted directly. **Scanned PDFs** are rendered to images and read by MedGemma's vision.
 - 🩻 **X-ray / CT / MRI reports**: findings and impressions explained in plain words.
 - 📷 **Photos of reports** (JPG/PNG), plus a box to paste report text.
+- 🫁 **X-ray images themselves** (e.g. a chest X-ray showing pneumonia): MedGemma describes what it sees in plain
+  words, what it *could* mean, symptoms to watch for and next steps, with a stronger "see a doctor" warning.
+  The app auto-detects whether a photo is a written report or a medical image, or you can choose it yourself.
 - 🌏 **12 language options**: English, Hindi, Marathi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Punjabi, Odia, Urdu.
 - ✅⚠️🔴 Each result gets a status, plus practical tips and questions to ask your doctor.
 - Fictional sample reports in [`samples/`](samples) for instant demos.
