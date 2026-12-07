@@ -1,0 +1,10 @@
+transformers>=4.50.0
+accelerate>=0.30
+torch
+pillow
+pymupdf>=1.24
+gradio>=4.40
+huggingface_hub
+kagglehub
+# optional, for --4bit on small GPUs
+bitsandbytes
