@@ -1,0 +1,6 @@
+stage,n_in,n_pass,n_fail,pass_rate
+input,500,500,0,1.0
+confidence,500,110,390,0.22
+interface,110,67,43,0.6091
+self_consistency,67,63,4,0.9403
+developability,63,60,3,0.9524
